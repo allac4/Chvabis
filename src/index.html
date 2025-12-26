@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru" x-data="productApp()" x-init="initProducts()">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Товары - Alpine Project</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../src/output.css">
+    <script>
+        function productApp() {
+            return {
+                products: [],
+                cart: [],
+                categories: ['Все', 'Электроника', 'Одежда', 'Книги', 'Еда'],
+                activeCategory: 'Все',
+                search: '',
+                
+                initProducts() {
+                    // Инициализация товаров
+                    this.products = [
+                        { id: 1, name: 'iPhone 14 Pro', price: 999, category: 'Электроника', rating: 4.8, inStock: true, image: '📱' },
+                        { id: 2, name: 'Ноутбук Dell XPS', price: 1299, category: 'Электроника', rating: 4.7, inStock: true, image: '💻' },
+                        { id: 3, name: 'Футболка Nike', price: 29, category: 'Одежда', rating: 4.5, inStock: true, image: '👕' },
+                        { id: 4, name: 'Джинсы Levi\'s', price: 89, category: 'Одежда', rating: 4.6, inStock: false, image: '👖' },
+                        { id: 5, name: 'Война и мир', price: 24, category: 'Книги', rating: 4.9, inStock: true, image: '📚' },
+                        { id: 6, name: 'JavaScript для детей', price: 35, category: 'Книги', rating: 4.4, inStock: true, image: '📘' },
+                        { id: 7, name: 'Кофе Starbucks', price: 5, category: 'Еда', rating: 4.3, inStock: true, image: '☕' },
+                        { id: 8, name: 'Шоколад', price: 3, category: 'Еда', rating: 4.7, inStock: false, image: '🍫' }
+                    ];
+                    
+                    // Загружаем корзину из localStorage
+                    const savedCart = localStorage.getItem('cart');
+                    if (savedCart) {
+                        this.cart = JSON.parse(savedCart);
+                    }
+                },
+                
+                get filteredProducts() {
+                    return this.products.filter(product => {
+                        const matchesCategory = this.activeCategory === 'Все' || product.category === this.activeCategory;
+                        const matchesSearch = product.name.toLowerCase().includes(this.search.toLowerCase());
+                        return matchesCategory && matchesSearch;
+                    });
+                },
+                
+                get cartTotal() {
+                    return this.cart.reduce((total, item) => total + item.price * item.quantity, 0);
+                },
+                
+                get cartCount() {
+                    return this.cart.reduce((count, item) => count + item.quantity, 0);
+                },
+                
+                addToCart(product) {
+                    const existingItem = this.cart.find(item => item.id === product.id);
+                    
+                    if (existingItem) {
+                        existingItem.quantity++;
+                    } else {
+                        this.cart.push({
+                            ...product,
+                            quantity: 1
+                        });
+                    }
+                    
+                    this.saveCart();
+                },
+                
+                removeFromCart(id) {
+                    this.cart = this.cart.filter(item => item.id !== id);
+                    this.saveCart();
+                },
+                
+                updateQuantity(id, newQuantity) {
+                    if (newQuantity < 1) {
+                        this.removeFromCart(id);
+                        return;
+                    }
+                    
+                    const item = this.cart.find(item => item.id === id);
+                    if (item) {
+                        item.quantity = newQuantity;
+                        this.saveCart();
+                    }
+                },
+                
+                saveCart() {
+                    localStorage.setItem('cart', JSON.stringify(this.cart));
+                },
+                
+                clearCart() {
+                    if (confirm('Очистить всю корзину?')) {
+                        this.cart = [];
+                        this.saveCart();
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gradient-to-br from-gray-900 to-black min-h-screen text-white">
+    
+    <!-- Навигация -->
+    <nav class="bg-gray-800/50 backdrop-blur-sm border-b border-gray-700">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex justify-between items-center">
+                <a href="index.html" class="text-2xl font-bold hover:text-blue-400 transition">
+                    <i class="fas fa-arrow-left mr-2"></i> Назад
+                </a>
+                <div class="flex items-center gap-4">
+                    <!-- Корзина -->
+                    <div x-data="{ open: false }" class="relative">
+                        <button @click="open = !open" 
+                                class="relative p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition">
+                            <i class="fas fa-shopping-cart"></i>
+                            <span x-text="cartCount" 
+                                  class="absolute -top-2 -right-2 bg-red-500 text-xs w-5 h-5 rounded-full flex items-center justify-center"
+                                  x-show="cartCount > 0"></span>
+                        </button>
+                        
+                        <!-- Выпадающая корзина -->
+                        <div x-show="open" 
+                             @click.outside="open = false"
+                             class="absolute right-0 mt-2 w-80 bg-gray-800 border border-gray-700 rounded-xl shadow-xl z-50 p-4">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="font-bold">Корзина</h3>
+                                <button @click="clearCart()" 
+                                        class="text-sm text-red-400 hover:text-red-300"
+                                        x-show="cart.length > 0">
+                                    Очистить
+                                </button>
+                            </div>
+                            
+                            <div x-show="cart.length === 0" class="text-center py-4 text-gray-400">
+                                Корзина пуста
+                            </div>
+                            
+                            <div x-show="cart.length > 0">
+                                <div class="space-y-3 max-h-64 overflow-y-auto">
+                                    <template x-for="item in cart" :key="item.id">
+                                        <div class="flex items-center justify-between p-2 bg-gray-700/50 rounded-lg">
+                                            <div class="flex items-center">
+                                                <span class="text-2xl mr-3" x-text="item.image"></span>
+                                                <div>
+                                                    <div x-text="item.name" class="font-medium"></div>
+                                                    <div class="text-sm text-gray-400" x-text="`$${item.price}`"></div>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <button @click="updateQuantity(item.id, item.quantity - 1)"
+                                                        class="w-6 h-6 flex items-center justify-center bg-gray-600 rounded">
+                                                    -
+                                                </button>
+                                                <span x-text="item.quantity" class="w-8 text-center"></span>
+                                                <button @click="updateQuantity(item.id, item.quantity + 1)"
+                                                        class="w-6 h-6 flex items-center justify-center bg-gray-600 rounded">
+                                                    +
+                                                </button>
+                                                <button @click="removeFromCart(item.id)"
+                                                        class="ml-2 text-red-400 hover:text-red-300">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                                <div class="mt-4 pt-4 border-t border-gray-700">
+                                    <div class="flex justify-between font-bold">
+                                        <span>Итого:</span>
+                                        <span x-text="`$${cartTotal}`"></span>
+                                    </div>
+                                    <button class="w-full mt-3 bg-green-600 hover:bg-green-700 py-2 rounded-lg">
+                                        Оформить заказ
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Основной контент -->
+    <main class="container mx-auto px-4 py-8">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold mb-2">🛒 Магазин товаров</h1>
+            <p class="text-gray-300">Фильтруй, ищи, добавляй в корзину</p>
+        </div>
+
+        <!-- Фильтры и поиск -->
+        <div class="mb-8 p-4 bg-gray-800/50 rounded-xl border border-gray-700">
+            <div class="flex flex-col md:flex-row gap-4">
+                <!-- Поиск -->
+                <div class="flex-1">
+                    <div class="relative">
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" 
+                               x-model="search"
+                               placeholder="Поиск товаров..."
+                               class="w-full pl-10 pr-4 py-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+                
+                <!-- Фильтр по категориям -->
+                <div class="flex gap-2 flex-wrap">
+                    <template x-for="category in categories" :key="category">
+                        <button @click="activeCategory = category"
+                                :class="activeCategory === category 
+                                    ? 'bg-blue-600 border-blue-500' 
+                                    : 'bg-gray-900 border-gray-700 hover:border-gray-600'"
+                                class="px-4 py-2 border rounded-lg transition">
+                            <span x-text="category"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <!-- Сетка товаров -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <template x-for="product in filteredProducts" :key="product.id">
+                <div class="bg-gradient-to-br from-gray-800/50 to-gray-900/50 rounded-xl border border-gray-700 p-4 hover:border-blue-500/50 transition group">
+                    <div class="flex flex-col h-full">
+                        <!-- Изображение товара -->
+                        <div class="text-6xl text-center mb-4 group-hover:scale-110 transition-transform">
+                            <span x-text="product.image"></span>
+                        </div>
+                        
+                        <!-- Информация о товаре -->
+                        <div class="flex-1">
+                            <h3 class="text-xl font-bold mb-2" x-text="product.name"></h3>
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="text-2xl font-bold text-green-400" x-text="`$${product.price}`"></div>
+                                <div class="flex items-center">
+                                    <i class="fas fa-star text-yellow-400 mr-1"></i>
+                                    <span x-text="product.rating"></span>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center justify-between mb-4">
+                                <span class="px-3 py-1 bg-gray-700 rounded-full text-sm"
+                                      x-text="product.category"></span>
+                                <span :class="product.inStock ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400'"
+                                      class="px-3 py-1 rounded-full text-sm">
+                                    <span x-text="product.inStock ? 'В наличии' : 'Нет в наличии'"></span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <!-- Кнопка добавления -->
+                        <button @click="addToCart(product)"
+                                :disabled="!product.inStock"
+                                :class="product.inStock 
+                                    ? 'bg-blue-600 hover:bg-blue-700' 
+                                    : 'bg-gray-700 cursor-not-allowed'"
+                                class="w-full py-3 rounded-lg font-medium transition flex items-center justify-center gap-2">
+                            <i class="fas fa-cart-plus"></i>
+                            <span x-text="product.inStock ? 'В корзину' : 'Нет в наличии'"></span>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Если нет товаров -->
+        <div x-show="filteredProducts.length === 0" 
+             class="text-center py-12 text-gray-400">
+            <i class="fas fa-search text-4xl mb-4"></i>
+            <p class="text-xl">Товары не найдены</p>
+            <p class="mt-2">Попробуйте изменить фильтры или поисковый запрос</p>
+        </div>
+    </main>
+
+    <!-- Футер -->
+    <footer class="container mx-auto px-4 py-8 mt-12 border-t border-gray-800 text-center text-gray-400">
+        <p>Товаров в корзине: <span x-text="cartCount" class="font-bold text-blue-400"></span> • 
+           Общая сумма: <span x-text="`$${cartTotal}`" class="font-bold text-green-400"></span></p>
+    </footer>
+
+</body>
+</html>
